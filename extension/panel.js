@@ -111,7 +111,16 @@
     let {url,seen,sites,empty,errors,page}=pending;
     active=new AbortController();
     const {signal}=active;
-    let consecutive=0, nextStart=0;
+    let consecutive=0, nextStart=0, interval=275;
+    // Serialize starts, but allow up to three responses to be in flight.
+    // Recheck the clock when Firefox wakes a throttled background tab.
+    async function waitForSlot(signal){
+      while(nextStart>performance.now()){
+        await delay(Math.ceil(nextStart-performance.now()),signal);
+      }
+      signal.throwIfAborted();
+      nextStart=performance.now()+interval;
+    }
     const show=status=>{
       title.textContent=status;
       info.textContent=label+' · стр. '+page+' · проверено '+seen.size+'\nВ файле '+rows.length+' · с сайтом '+sites+'\nБез контактов '+empty+' · ошибок '+errors;
@@ -133,10 +142,7 @@
         async function worker(){
           while(cursor<batch.length){
             const [id,href]=batch[cursor++];
-            const now=performance.now();
-            const scheduled=Math.max(nextStart,now);
-            nextStart=scheduled+500;
-            await delay(scheduled-now,combined);
+            await waitForSlot(combined);
             combined.throwIfAborted();
             try {
               const item=gisContacts.card(await load(href,combined));
@@ -147,6 +153,8 @@
             } catch(e) {
               if (combined.aborted || e.message.startsWith('2ГИС')) throw e;
               errors++;consecutive++;
+              interval=550;
+              nextStart=Math.max(nextStart,performance.now()+interval);
             }
             seen.add(id);
             show('Собираю контакты…');
@@ -154,7 +162,7 @@
           }
         }
         show('Собираю контакты…');
-        const workers=[worker(),worker()];
+        const workers=Array.from({length:Math.min(3,batch.length)},worker);
         try {await Promise.all(workers);}
         catch(error){
           stop.abort();
