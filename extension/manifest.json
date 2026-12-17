@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Контакты без сайта для 2ГИС",
+  "version": "1.1.0",
+  "description": "Собирает контакты организаций из открытого поиска 2ГИС в Excel и CSV. Пропускает карточки с сайтом.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "contacts-no-site@local.invalid",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://2gis.ru/*"
+      ],
+      "js": [
+        "contacts.js",
+        "report.js",
+        "panel.js"
+      ]
+    }
+  ],
+  "background": {
+    "scripts": [
+      "exceljs.min.js",
+      "report.js",
+      "background.js"
+    ]
+  }
+}
